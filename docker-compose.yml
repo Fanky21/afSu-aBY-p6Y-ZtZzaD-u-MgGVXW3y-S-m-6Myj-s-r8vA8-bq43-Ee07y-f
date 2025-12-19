@@ -1,0 +1,85 @@
+services:
+  aggregator:
+    build: ./aggregator
+    image: uts-aggregator:latest
+    container_name: uts-aggregator
+    depends_on:
+      storage:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=postgresql://user:pass@storage:5432/logdb
+      - REDIS_URL=redis://broker:6379
+      - WORKER_COUNT=4
+      - LOG_LEVEL=INFO
+    ports:
+      - "8080:8080"
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  publisher:
+    build: ./publisher
+    image: uts-publisher:latest
+    container_name: uts-publisher
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    environment:
+      - TARGET_URL=http://aggregator:8080/publish
+      - EVENT_COUNT=1000
+      - DUPLICATE_RATE=0.35
+      - BATCH_SIZE=50
+      - DELAY_MS=10
+    networks:
+      - internal
+    restart: "no"
+
+  broker:
+    image: redis:7-alpine
+    container_name: uts-broker
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  storage:
+    image: postgres:16-alpine
+    container_name: uts-storage
+    environment:
+      - POSTGRES_DB=logdb
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=pass
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./aggregator/sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - internal
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U user -d logdb" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+networks:
+  internal:
+    driver: bridge
+    internal: false
+
+volumes:
+  pg_data:
+    name: uts_pg_data
+  redis_data:
+    name: uts_redis_data

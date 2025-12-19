@@ -1,0 +1,8 @@
+# HTTP client
+httpx==0.26.0
+
+# Async support
+asyncio-throttle==1.0.2
+
+# Utilities
+python-dateutil==2.8.2
