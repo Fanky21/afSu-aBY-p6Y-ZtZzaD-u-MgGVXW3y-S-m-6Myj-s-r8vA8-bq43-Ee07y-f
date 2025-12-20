@@ -1,6 +1,6 @@
 # Pub-Sub Log Aggregator Terdistribusi
 
-Youtube:
+Youtube: https://youtu.be/SX3WMaaTV78
 
 
 
@@ -91,4 +91,5 @@ uas/
     ├── test_concurrency.py
     ├── test_stress.py
     └── test_integration.py
+
 ```
